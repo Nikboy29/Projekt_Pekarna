@@ -1,10 +1,14 @@
-name: CI
+name: CI and Deploy
 
 on:
   push:
     branches: ['main', 'feature/**']
   pull_request:
     branches: ['main']
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   verify:
@@ -15,7 +19,7 @@ jobs:
       - name: Prevzem repozitorija
         uses: actions/checkout@v4
 
-      - name: Nastavitev Node.js
+      - name: Nastavitev Node.js 22
         uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -48,3 +52,144 @@ jobs:
 
       - name: Produkcijski build
         run: npm run build
+
+      - name: Priprava produkcijskega paketa za NEOSERV
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        run: |
+          rm -rf deploy-staging deploy-bundle.tar.gz
+          mkdir -p deploy-staging/backend deploy-staging/frontend
+          cp app.js deploy-staging/app.js
+          cp -r backend/dist deploy-staging/backend/dist
+          cp -r frontend/dist deploy-staging/frontend/dist
+          node -e '
+            const fs = require("node:fs");
+            const rootPkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
+            const runtimePkg = {
+              name: rootPkg.name,
+              version: rootPkg.version,
+              private: true,
+              main: "app.js",
+              description: "Produkcijski paket aplikacije Pekarna Brglez za NEOSERV cPanel",
+              engines: rootPkg.engines,
+              scripts: { start: "node app.js" },
+              dependencies: rootPkg.dependencies,
+            };
+            fs.writeFileSync("deploy-staging/package.json", JSON.stringify(runtimePkg, null, 2) + "\n", "utf8");
+          '
+          tar -czf deploy-bundle.tar.gz -C deploy-staging .
+
+      - name: Prenos produkcijskega paketa kot artifact
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        uses: actions/upload-artifact@v4
+        with:
+          name: pekarna-deploy-bundle
+          path: deploy-bundle.tar.gz
+          if-no-files-found: error
+          retention-days: 7
+
+  deploy:
+    name: Objava na NEOSERV (produkcija)
+    needs: verify
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    concurrency:
+      group: deploy-neoserv
+      cancel-in-progress: false
+    environment:
+      name: production
+      url: https://pekarna.nikbrglez.si
+
+    steps:
+      - name: Prevzem deployment skripte
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts
+          sparse-checkout-cone-mode: false
+
+      - name: Prenos produkcijskega paketa
+        uses: actions/download-artifact@v4
+        with:
+          name: pekarna-deploy-bundle
+          path: .
+
+      - name: Preverjanje potrebnih GitHub Secrets
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+        run: |
+          missing=()
+          [[ -z "${SSH_HOST}" ]] && missing+=("SSH_HOST")
+          [[ -z "${SSH_PORT}" ]] && missing+=("SSH_PORT")
+          [[ -z "${SSH_USER}" ]] && missing+=("SSH_USER")
+          [[ -z "${SSH_PRIVATE_KEY}" ]] && missing+=("SSH_PRIVATE_KEY")
+          [[ -z "${SSH_KNOWN_HOSTS}" ]] && missing+=("SSH_KNOWN_HOSTS")
+          if [[ "${#missing[@]}" -gt 0 ]]; then
+            echo "NAPAKA: Manjkajo obvezni GitHub Actions Secrets: ${missing[*]}" >&2
+            echo "Navodila za nastavitev najdete v DEPLOYMENT.md." >&2
+            exit 1
+          fi
+
+      - name: Nastavitev varne SSH povezave (StrictHostKeyChecking=yes)
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_PASSPHRASE: ${{ secrets.SSH_PASSPHRASE }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+        run: |
+          mkdir -p "${HOME}/.ssh"
+          chmod 700 "${HOME}/.ssh"
+
+          printf '%s\n' "${SSH_KNOWN_HOSTS}" > "${HOME}/.ssh/known_hosts"
+          chmod 600 "${HOME}/.ssh/known_hosts"
+
+          key_file="${RUNNER_TEMP}/neoserv_deploy_key"
+          printf '%s\n' "${SSH_PRIVATE_KEY}" > "${key_file}"
+          chmod 600 "${key_file}"
+
+          agent_env="$(ssh-agent -s)"
+          eval "${agent_env}"
+          echo "SSH_AUTH_SOCK=${SSH_AUTH_SOCK}" >> "${GITHUB_ENV}"
+          echo "SSH_AGENT_PID=${SSH_AGENT_PID}" >> "${GITHUB_ENV}"
+
+          if [[ -n "${SSH_PASSPHRASE}" ]]; then
+            askpass_script="${RUNNER_TEMP}/ssh_askpass.sh"
+            cat > "${askpass_script}" <<'EOF'
+          #!/usr/bin/env bash
+          printf '%s\n' "${SSH_PASSPHRASE}"
+          EOF
+            chmod 700 "${askpass_script}"
+            DISPLAY=:0 SSH_ASKPASS="${askpass_script}" SSH_ASKPASS_REQUIRE=force ssh-add "${key_file}"
+            rm -f "${askpass_script}"
+          else
+            ssh-add "${key_file}"
+          fi
+
+          rm -f "${key_file}"
+
+      - name: Prenos paketa in izvedba deploymenta prek SSH
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+        run: |
+          tr -d '\r' < scripts/deploy-neoserv.sh > deploy-neoserv.sh
+          chmod 700 deploy-neoserv.sh
+
+          ssh_opts=(-o StrictHostKeyChecking=yes -o UserKnownHostsFile="${HOME}/.ssh/known_hosts" -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15)
+          ssh_port_opt=(-p "${SSH_PORT}")
+          scp_port_opt=(-P "${SSH_PORT}")
+          target="${SSH_USER}@${SSH_HOST}"
+
+          ssh "${ssh_opts[@]}" "${ssh_port_opt[@]}" "${target}" "rm -rf /home/nikbrglez/pekarna-deploy-tmp && mkdir -p /home/nikbrglez/pekarna-deploy-tmp"
+          scp "${ssh_opts[@]}" "${scp_port_opt[@]}" deploy-bundle.tar.gz deploy-neoserv.sh "${target}:/home/nikbrglez/pekarna-deploy-tmp/"
+          ssh "${ssh_opts[@]}" "${ssh_port_opt[@]}" "${target}" "bash /home/nikbrglez/pekarna-deploy-tmp/deploy-neoserv.sh"
+
+      - name: Čiščenje SSH seje
+        if: always()
+        run: |
+          if [[ -n "${SSH_AGENT_PID:-}" ]]; then
+            kill "${SSH_AGENT_PID}" 2>/dev/null || true
+          fi
+          rm -f "${HOME}/.ssh/known_hosts" "${RUNNER_TEMP}/neoserv_deploy_key" "${RUNNER_TEMP}/ssh_askpass.sh" deploy-neoserv.sh deploy-bundle.tar.gz
