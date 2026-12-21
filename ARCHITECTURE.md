@@ -25,6 +25,7 @@ Aplikacija je ločena na dva samostojna dela:
 - **V razvoju** Vite dev strežnik deluje kot proxy za poti `/api/*` in jih preusmerja na Express strežnik na vratih `3001`.
 - **V produkciji (NEOSERV / cPanel)** zagonska datoteka `app.js` zažene Express strežnik (prek Phusion Passengerja), ki servira tako `/api/*` kot statične datoteke `frontend/dist/` na **isti domeni** (`https://pekarna.nikbrglez.si`), brez odvisnosti od `localhost`.
 - **SQLite baza v produkciji** se privzeto hrani v `/home/nikbrglez/pekarna-data/pekarna.db` — zunaj `public_html` in zunaj mape aplikacije `/home/nikbrglez/pekarna-app`, da se ob posodobitvah ne izgubi.
+- **CI/CD cevovod** (`.github/workflows/ci.yml` + `scripts/deploy-neoserv.sh`) izvaja preverjanja na Node.js `22` in ob uspešnem CI na `main` (ter ročno prek `workflow_dispatch`) varno posodobi NEOSERV prek SSH (z ohranitvijo cPanel simbolične povezave `node_modules`, varnostno kopijo, preverjanjem `/api/health` in samodejnim rollbackom ob napaki).
 - **V Android (Capacitor) aplikaciji** se osnovni URL API strežnika nastavi prek spremenljivke `VITE_API_URL`.
 
 ---

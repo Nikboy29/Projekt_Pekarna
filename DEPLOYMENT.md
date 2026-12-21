@@ -1,155 +1,127 @@
 # Namestitev na NEOSERV gostovanje (cPanel)
 
-Navodila za objavo in posodabljanje aplikacije **Pekarna Brglez** na paketu **NEOSERV Zeleni** z uporabo orodja **Setup Node.js App** (Phusion Passenger).
+Navodila za objavo, avtomatski deployment prek GitHub Actions in ročno posodabljanje aplikacije **Pekarna Brglez** na paketu **NEOSERV Zeleni** (**Setup Node.js App** / Phusion Passenger).
 
 ---
 
 ## 1. Parametri gostovanja
 
-| Parameter                             | Vrednost                                  |
-| ------------------------------------- | ----------------------------------------- |
-| Ponudnik / paket                      | NEOSERV — Zeleni                          |
-| Nadzorna plošča                       | cPanel                                    |
-| Node.js različica                     | `22.24.0`                                 |
-| Application mode                      | `Production`                              |
-| Application root                      | `/home/nikbrglez/pekarna-app`             |
-| Application URL                       | `https://pekarna.nikbrglez.si`            |
-| Application startup file              | `app.js`                                  |
-| Pot do SQLite baze (zunaj aplikacije) | `/home/nikbrglez/pekarna-data/pekarna.db` |
+| Parameter                              | Vrednost                                                      |
+| -------------------------------------- | ------------------------------------------------------------- |
+| Ponudnik / paket                       | NEOSERV — Zeleni                                              |
+| Nadzorna plošča                        | cPanel                                                        |
+| SSH host / port / user                 | `sh11.neoserv.si` / `5050` / `nikbrglez`                      |
+| Node.js / npm / Git na strežniku       | `22.24.0` / `10.9.9` / `2.56.0`                               |
+| Aktivacija virtualnega okolja          | `source /home/nikbrglez/nodevenv/pekarna-app/22/bin/activate` |
+| Application mode                       | `Production`                                                  |
+| Application root                       | `/home/nikbrglez/pekarna-app`                                 |
+| Application URL                        | `https://pekarna.nikbrglez.si`                                |
+| Application startup file               | `app.js`                                                      |
+| Mapa za SQLite bazo (zunaj aplikacije) | `/home/nikbrglez/pekarna-data` (`pekarna.db`)                 |
+| Mapa za varnostne kopije deploymenta   | `/home/nikbrglez/pekarna-backups` (hrani zadnjih 5)           |
 
-> **Zakaj ločena mapa `/home/nikbrglez/pekarna-data/`?**
-> Mapa je zunaj `public_html` (ni javno dostopna prek spleta) in zunaj `/home/nikbrglez/pekarna-app`, zato se podatkovna baza ob posodobitvah aplikacije nikoli ne prepiše ali izbriše.
+> **Zaščita podatkovne baze:**
+> Mapa `/home/nikbrglez/pekarna-data/` je zunaj `public_html` (ni javno dostopna) in zunaj `/home/nikbrglez/pekarna-app/`, zato je nobena posodobitev, rollback ali ročna zamenjava aplikacije ne izbriše, prepiše ali ponastavi.
 
 ---
 
 ## 2. Preverjanje združljivosti z Node.js `22.24.0`
 
-| Komponenta / paket             | Zahtevani Node.js (`engines`)                       | Združljivo z `22.24.0`?                                                                                               |
-| ------------------------------ | --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| `node:sqlite` (`DatabaseSync`) | Vgrajen od `22.5.0`, brez zastavice od `22.13.0`    | ✅ Da (v `22.24.0` deluje neposredno brez `--experimental-sqlite`; možen je neškodljiv `ExperimentalWarning` v logih) |
-| `express` `5.3.0`              | `>= 18`                                             | ✅ Da                                                                                                                 |
-| `cors` `2.8.6`                 | `>= 0.10`                                           | ✅ Da                                                                                                                 |
-| `dotenv` `18.0.10`             | `>= 12`                                             | ✅ Da                                                                                                                 |
-| `vite` `8.4.5` (build)         | `^20.19.0 \|\| >= 22.12.0`                          | ✅ Da                                                                                                                 |
-| `eslint` `10.17.0` (razvoj/CI) | `^20.19.0 \|\| ^22.13.0 \|\| >= 24`                 | ✅ Da                                                                                                                 |
-| `jest` `30.5.2` (razvoj/CI)    | `^18.14.0 \|\| ^20.0.0 \|\| ^22.0.0 \|\| >= 24.0.0` | ✅ Da                                                                                                                 |
+| Komponenta / paket             | Zahtevani Node.js (`engines`)                       | Združljivo z `22.24.0`?                                                         |
+| ------------------------------ | --------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `node:sqlite` (`DatabaseSync`) | Vgrajen od `22.5.0`, brez zastavice od `22.13.0`    | ✅ Da (brez `--experimental-sqlite`; možen je neškodljiv `ExperimentalWarning`) |
+| `express` `5.3.0`              | `>= 18`                                             | ✅ Da                                                                           |
+| `cors` `2.8.6`                 | `>= 0.10`                                           | ✅ Da                                                                           |
+| `dotenv` `18.0.10`             | `>= 12`                                             | ✅ Da                                                                           |
+| `vite` `8.4.5` (build)         | `^20.19.0 \|\| >= 22.12.0`                          | ✅ Da                                                                           |
+| `eslint` `10.17.0` (razvoj/CI) | `^20.19.0 \|\| ^22.13.0 \|\| >= 24`                 | ✅ Da                                                                           |
+| `jest` `30.5.2` (razvoj/CI)    | `^18.14.0 \|\| ^20.0.0 \|\| ^22.0.0 \|\| >= 24.0.0` | ✅ Da                                                                           |
 
-- Express strežnik v produkciji uporablja `backend/dist/` in servira `frontend/dist/` na **isti domeni** (`https://pekarna.nikbrglez.si`).
-- Produkcijski build frontenda in backenda **ni odvisen od `localhost`**.
-- `app.js` je čista CommonJS zagonska datoteka, združljiva s Phusion Passengerjem (brez trdo nastavljenega `HOST` v produkciji).
-- Korenski `package.json` vsebuje samo produkcijske `dependencies` (`express`, `cors`, `dotenv`), zato cPanel **Run NPM Install** ne namešča težkih razvojnih orodij in ne potrebuje prevajanja C++ razširitev.
-- Opomba glede lokalnega testiranja: na razvojnem računalniku je bil nameščen Node.js `v26.15.1` (brez `nvm`/`fnm`/`volta`), zato Node 22 ni bil lokalno pognan; GitHub Actions CI (`.github/workflows/ci.yml`) pa je nastavljen na **`node-version: 22`**, da ob vsakem pushu/PR preveri združljivost z linijo 22.x.
+- Express v produkciji servira `backend/dist/` in `frontend/dist/` na **isti domeni** (`https://pekarna.nikbrglez.si`), brez odvisnosti od `localhost`.
+- GitHub Actions CI izvaja vsa preverjanja in build na **`node-version: 22`**.
 
 ---
 
-## 3. Ročna namestitev z ZIP paketom (rezervna in hitra možnost)
+## 3. Avtomatski deployment prek GitHub Actions
 
-Lokalno pripravljen ZIP paket: `release/pekarna-brglez-neoserv.zip` (mapa `release/` je v `.gitignore` in se ne nalaga na GitHub).
+Workflow [.github/workflows/ci.yml](./.github/workflows/ci.yml) in skripta [scripts/deploy-neoserv.sh](./scripts/deploy-neoserv.sh) omogočata varen, ponovljiv deployment na NEOSERV:
 
-ZIP vsebuje samo:
-
-- `app.js`
-- `package.json` (samo produkcijske odvisnosti: `express`, `cors`, `dotenv`)
-- `backend/dist/`
-- `frontend/dist/`
-- `.env.example` (kot referenca)
-
-ZIP **ne vsebuje** `node_modules/`, `.env`, gesel, lokalnih SQLite baz, `src/` ali `tests/`.
-
-### Koraki namestitve v cPanel
-
-1. **Ustvarite mapo za SQLite bazo (zunaj aplikacije in `public_html`):**
-   - V cPanel **File Manager** ustvarite mapo: `/home/nikbrglez/pekarna-data`
-2. **Naložite in razpakirajte ZIP paket:**
-   - Odprite `/home/nikbrglez/pekarna-app`.
-   - Po potrebi naredite varnostno kopijo trenutnega testnega `app.js` (_It works!_).
-   - Naložite `pekarna-brglez-neoserv.zip` v `/home/nikbrglez/pekarna-app` in ga razpakirajte (**Extract**).
-   - Preverite, da so neposredno v `/home/nikbrglez/pekarna-app/`: `app.js`, `package.json`, `backend/dist/` in `frontend/dist/`.
-   - Izbrišite naloženi `.zip` iz strežnika.
-3. **Nastavite okoljske spremenljivke v Setup Node.js App:**
-   - Odprite **Setup Node.js App** → uredite aplikacijo `pekarna-app`.
-   - Preverite nastavitve:
-     - Node.js version: `22.24.0`
-     - Application mode: `Production`
-     - Application root: `pekarna-app` (`/home/nikbrglez/pekarna-app`)
-     - Application URL: `pekarna.nikbrglez.si`
-     - Application startup file: `app.js`
-   - V razdelku **Environment variables** dodajte:
-     - `NODE_ENV` = `production`
-     - `DATABASE_PATH` = `/home/nikbrglez/pekarna-data/pekarna.db`
-     - _(po potrebi kasneje za Capacitor Android dodajte `CORS_ORIGIN`)_
-   - Kliknite **Save**.
-4. **Namestite odvisnosti v virtualno okolje cPanel:**
-   - Na isti strani kliknite **Run NPM Install**.
-   - cPanel samodejno uporabi svoje virtualno okolje Node.js `22.24.0` in namesti `express`, `cors` ter `dotenv`.
-5. **Ponovno zaženite aplikacijo:**
-   - Kliknite **Restart**.
-6. **Preverite delovanje:**
-   - Odprite `https://pekarna.nikbrglez.si` — prikazati se mora stran **Pekarna Brglez** s stanjem **Povezano** in **Povezana (SQLite)**.
-   - Odprite `https://pekarna.nikbrglez.si/api/health` — vrniti se mora JSON z `"status": "ok"` in `"database": { "status": "connected", "engine": "sqlite" }`.
-   - V File Managerju preverite, da se je ustvarila datoteka `/home/nikbrglez/pekarna-data/pekarna.db`.
+- **Sprožitev:**
+  - samodejno ob `push` na `main`, šele **po uspešnem** jobu `verify` (`typecheck`, `lint`, `format:check`, `test`, `build`),
+  - ročno prek **Actions → CI and Deploy → Run workflow** z veje `main` (`workflow_dispatch`).
+  - Veje `feature/**` in Pull Requesti izvedejo **samo** `verify` — deployment se nikoli ne sproži z razvojnih vej.
+- **Zaščita pred sočasnostjo:** `concurrency` (`group: deploy-neoserv`, `cancel-in-progress: false`) prepreči istočasno izvajanje več deploymentov, ne da bi prekinil aktiven deployment sredi zamenjave datotek.
+- **Build v CI:** produkcijski build (`app.js`, runtime-only `package.json`, `backend/dist/`, `frontend/dist/`) nastane na GitHub Actions — na strežnik se prenesejo samo potrebne produkcijske datoteke (brez `src/`, `tests/`, `node_modules/`, `.env`).
+- **Varna SSH povezava:** uporablja izključno `StrictHostKeyChecking=yes`, `BatchMode=yes` in `SSH_KNOWN_HOSTS` (preverjanje identitete strežnika ni nikoli izklopljeno).
+- **Ohranitev cPanel okolja:** nikoli ne briše ali prepiše simbolične povezave `node_modules`, mape `tmp/`, `.env`, `.htaccess`, `stderr.log` ali `/home/nikbrglez/pekarna-data/`.
+- **Namestitev odvisnosti:** aktivira `/home/nikbrglez/nodevenv/pekarna-app/22/bin/activate` in izvede `npm install --omit=dev --no-audit --no-fund`.
+- **Ponovni zagon:** uporabi standardni Phusion Passenger mehanizem `mkdir -p /home/nikbrglez/pekarna-app/tmp && touch /home/nikbrglez/pekarna-app/tmp/restart.txt` (ne zahteva posebnih pravic). Kot alternativa na CloudLinux strežnikih obstaja tudi `cloudlinux-selector restart --json --interpreter nodejs --app-root pekarna-app`.
+- **Varnostna kopija in samodejni rollback:**
+  - pred zamenjavo shrani obstoječe `app.js`, `package.json`, `backend/dist` in `frontend/dist` v `/home/nikbrglez/pekarna-backups/backup-<cas>.tar.gz` (hrani zadnjih 5),
+  - po restartu preveri `https://pekarna.nikbrglez.si/` (HTTP `200`, vsebuje `Pekarna Brglez`) in `https://pekarna.nikbrglez.si/api/health` (HTTP `200`, `status: "ok"`, `database.status: "connected"`, `database.engine: "sqlite"`),
+  - če katerakoli faza ali preverjanje spodleti, samodejno povrne prejšnjo delujočo različico, po potrebi obnovi odvisnosti in znova zažene Passenger.
 
 ---
 
-## 4. Posodabljanje aplikacije (brez izgube baze)
+## 4. Nastavitev GitHub Actions Secrets (obvezno pred prvim deploymentom)
 
-1. Lokalno posodobite kodo in izvedite vsa preverjanja ter build:
+Odprite GitHub repozitorij **Nikboy29/Projekt_Pekarna → Settings → Secrets and variables → Actions → New repository secret** in dodajte:
 
-   ```powershell
-   npm.cmd run typecheck
-   npm.cmd run lint
-   npm.cmd run format:check
-   npm.cmd test
-   npm.cmd run build
-   ```
+| Ime secreta       | Vrednost                                                                                                                                        | Obvezen?  |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
+| `SSH_HOST`        | `sh11.neoserv.si`                                                                                                                               | Da        |
+| `SSH_PORT`        | `5050`                                                                                                                                          | Da        |
+| `SSH_USER`        | `nikbrglez`                                                                                                                                     | Da        |
+| `SSH_PRIVATE_KEY` | Celotna vsebina namenskega **zasebnega** SSH ključa (vključno z vrsticama `-----BEGIN ... PRIVATE KEY-----` in `-----END ... PRIVATE KEY-----`) | Da        |
+| `SSH_PASSPHRASE`  | Geslo zasebnega SSH ključa, če je ključ zaščiten z geslom (če nima gesla, pustite prazno / secreta ne ustvarjajte)                              | Neobvezen |
+| `SSH_KNOWN_HOSTS` | Potrjeni javni host key strežnika `sh11.neoserv.si` na portu `5050`                                                                             | Da        |
 
-2. Naložite novo vsebino (`app.js`, `package.json`, `backend/dist/`, `frontend/dist/`) v `/home/nikbrglez/pekarna-app`.
-   - **Ne dotikajte se** mape `/home/nikbrglez/pekarna-data/`!
-   - Datoteka `.env` (če jo uporabljate) ostane nespremenjena.
-3. Če se je spremenil `package.json`, v cPanel **Setup Node.js App** kliknite **Run NPM Install**.
-4. Kliknite **Restart**.
-5. Preverite `https://pekarna.nikbrglez.si` in `https://pekarna.nikbrglez.si/api/health`.
+### Kako pridobiti `SSH_KNOWN_HOSTS` in preveriti prstni odtis
 
----
+V lokalnem terminalu zaženite:
 
-## 5. Načrt za avtomatski deployment prek GitHub Actions (ko bo potrjen SSH dostop)
+```powershell
+ssh-keyscan -p 5050 sh11.neoserv.si
+```
 
-> **Status:** samo načrt — workflow za samodejno objavo še **ni** dodan, ker SSH dostop na NEOSERV paketu Zeleni še ni potrjen.
+Preden vsebino prilepite v `SSH_KNOWN_HOSTS`, preverite prstni odtis (`fingerprint`) pri NEOSERV podpori ali s prvim potrjenim vnosom v svoji lokalni datoteki `~/.ssh/known_hosts`.
 
-Ko bo SSH dostop potrjen, je priporočen potek takšen:
+### Kako pripraviti namenski SSH ključ za deployment
 
-1. **SSH ključ (brez gesel v kodi):**
-   - Na lokalnem računalniku ustvarite namenski SSH ključ samo za GitHub Actions.
-   - Javni ključ dodajte v cPanel (**SSH Access → Manage SSH Keys → Authorize**).
-   - V GitHub repozitoriju (**Settings → Secrets and variables → Actions**) shranite:
-     - `NEOSERV_HOST` (strežnik / domena)
-     - `NEOSERV_PORT` (SSH port gostovanja)
-     - `NEOSERV_USER` (`nikbrglez`)
-     - `NEOSERV_SSH_KEY` (zasebni ključ)
-2. **Ločen job `deploy` v `.github/workflows/ci.yml`:**
-   - Izvede se samo ob `push` na `main` in šele **po uspešnem** jobu `verify` (`needs: verify`).
-   - V CI zgradi produkcijski `backend/dist` in `frontend/dist` ter pripravi čist runtime `package.json`.
-   - Prek `rsync` / `scp` pošlje samo: `app.js`, `package.json`, `backend/dist/`, `frontend/dist/` v `/home/nikbrglez/pekarna-app/`.
-   - **Izključi** `.env`, `node_modules/`, in nikoli ne spreminja `/home/nikbrglez/pekarna-data/`.
-3. **Namestitev odvisnosti in restart Passengerja prek SSH:**
-   - Aktivira cPanel Node.js virtualno okolje (`source /home/nikbrglez/nodevenv/pekarna-app/22/bin/activate && cd /home/nikbrglez/pekarna-app`).
-   - Zažene `npm install --omit=dev`.
-   - Za ponovni zagon Phusion Passengerja izvede `mkdir -p tmp && touch tmp/restart.txt`.
-4. **Samodejno preverjanje po objavi (smoke check):**
-   - Z `curl -sf https://pekarna.nikbrglez.si/api/health` potrdi, da nova različica deluje.
-
-### Rezervna možnost brez SSH
-
-Če SSH na paketu Zeleni ni omogočen, lahko uporabite:
-
-- ročno nalaganje ZIP paketa `release/pekarna-brglez-neoserv.zip` prek cPanel File Managerja (opisano v 3. poglavju), ali
-- FTPS prenos zgrajenih map (`app.js`, `package.json`, `backend/dist`, `frontend/dist`) ter nato **Run NPM Install** in **Restart** v cPanelu.
+1. Lokalno ustvarite ločen ključ samo za GitHub Actions (npr. `ssh-keygen -t ed25519 -C "github-actions-pekarna"`).
+2. **Javni ključ** (`.pub`) dodajte v cPanel: **SSH Access → Manage SSH Keys → Import Key** in ga **Authorize**.
+3. **Zasebni ključ** prilepite **samo** v GitHub Secret `SSH_PRIVATE_KEY` — nikoli ga ne shranjujte v repozitorij, kodo ali dokumentacijo.
 
 ---
 
-## 6. Pogoste težave in rešitve
+## 5. Nastavitev cPanel okoljskih spremenljivk (enkratno)
 
-- **Stran še vedno kaže `It works!`:** preverite, da je stari `app.js` prepisan in da ste v cPanelu kliknili **Restart**.
-- **500 / Passenger napaka ob zagonu:** preverite `stderr.log` v `/home/nikbrglez/pekarna-app/` in potrdite, da sta v mapi `backend/dist/server.js` in `frontend/dist/index.html` ter da ste zagnali **Run NPM Install**.
-- **`database.status: "disconnected"`:** preverite pravice pisanja in obstoj mape `/home/nikbrglez/pekarna-data` ter vrednost spremenljivke `DATABASE_PATH`.
-- **Opozorilo `ExperimentalWarning: SQLite` v logu:** v Node.js `22.24.0` je to pričakovano in ne vpliva na delovanje aplikacije.
+V cPanel **Setup Node.js App → pekarna-app → Environment variables** nastavite:
+
+- `NODE_ENV` = `production`
+- `DATABASE_PATH` = `/home/nikbrglez/pekarna-data/pekarna.db`
+- _(kasneje za Capacitor Android po potrebi dodajte `CORS_ORIGIN`)_
+
+Shranite (**Save**). Mapa `/home/nikbrglez/pekarna-data` se ustvari samodejno (ali jo enkratno ustvarite v File Managerju).
+
+---
+
+## 6. Ročna namestitev z ZIP paketom (rezervna možnost)
+
+Če avtomatski deployment ni na voljo, lahko uporabite lokalno zgrajeni paket `release/pekarna-brglez-neoserv.zip` (mapa `release/` je v `.gitignore`):
+
+1. Ustvarite mapo `/home/nikbrglez/pekarna-data` (zunaj `public_html` in `/home/nikbrglez/pekarna-app`).
+2. V `/home/nikbrglez/pekarna-app` naložite in razpakirajte `pekarna-brglez-neoserv.zip` (`app.js`, `package.json`, `backend/dist/`, `frontend/dist/`, `.env.example`), nato izbrišite `.zip`.
+3. V **Setup Node.js App** preverite okoljske spremenljivke iz 5. poglavja, kliknite **Run NPM Install** in **Restart**.
+4. Preverite `https://pekarna.nikbrglez.si` in `https://pekarna.nikbrglez.si/api/health`.
+
+---
+
+## 7. Pogoste težave in rešitve
+
+- **Workflow `deploy` se ustavi pri `Manjkajo obvezni GitHub Actions Secrets`:** preverite vseh 5 obveznih secretov iz 4. poglavja.
+- **`Host key verification failed`:** preverite, da je v `SSH_KNOWN_HOSTS` točen vnos za `[sh11.neoserv.si]:5050` (iz `ssh-keyscan -p 5050 sh11.neoserv.si`).
+- **Stran še vedno kaže `It works!`:** preverite, da `app.js` ni več privzeti cPanelov in da je Passenger prejel `touch tmp/restart.txt` (ali kliknite **Restart** v cPanelu).
+- **500 / napaka ob zagonu:** preverite `stderr.log` v `/home/nikbrglez/pekarna-app/`.
+- **`database.status: "disconnected"`:** preverite obstoj in pravice pisanja za `/home/nikbrglez/pekarna-data` ter vrednost `DATABASE_PATH`.
+- **Opozorilo `ExperimentalWarning: SQLite`:** v Node.js `22.24.0` je pričakovano in ne vpliva na delovanje.

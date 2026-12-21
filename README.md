@@ -149,7 +149,15 @@ npm.cmd run start
 
 Aplikacija uporablja zagonsko datoteko [app.js](./app.js), pripravljeno za **NEOSERV cPanel (Setup Node.js App / Phusion Passenger)** na **Node.js `22.24.0`**.
 
-Podrobna navodila za namestitev, okoljske spremenljivke, SQLite pot zunaj aplikacije, ZIP paket in načrt za GitHub Actions deployment najdete v [DEPLOYMENT.md](./DEPLOYMENT.md).
+## Avtomatski deployment in NEOSERV produkcija
+
+Projekt je pripravljen za objavo na **NEOSERV** (cPanel, Node.js `22.24.0`, `https://pekarna.nikbrglez.si`):
+
+- **Avtomatski deployment:** GitHub Actions workflow [.github/workflows/ci.yml](./.github/workflows/ci.yml) in skripta [scripts/deploy-neoserv.sh](./scripts/deploy-neoserv.sh) ob uspešnem CI na `main` (ali ročno prek `workflow_dispatch` na `main`) varno posodobita strežnik prek SSH s `StrictHostKeyChecking=yes`, varnostno kopijo, preverjanjem `/api/health` in samodejnim rollbackom.
+- **SQLite baza:** hrani se zunaj mape aplikacije (`/home/nikbrglez/pekarna-data/pekarna.db`), zato je posodobitve ne izbrišejo.
+- **Rezervna ročna namestitev:** možna prek ZIP paketa (`release/pekarna-brglez-neoserv.zip`).
+
+Podrobna navodila in seznam potrebnih GitHub Actions Secrets najdete v [DEPLOYMENT.md](./DEPLOYMENT.md).
 
 ---
 

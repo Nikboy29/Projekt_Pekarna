@@ -62,3 +62,21 @@ V tej datoteki beležim glavne prompte in povzetke opravljenega dela po fazah ra
 - Dodana testa za produkcijsko SPA serviranje in same-origin (`backend/tests/static.test.ts`).
 - Pripravljen čisti ZIP paket za ročno namestitev (`release/pekarna-brglez-neoserv.zip`, izključen prek `.gitignore`).
 - Ustvarjen `DEPLOYMENT.md` ter posodobljeni `README.md`, `ARCHITECTURE.md` in `PROMPTS.md`.
+
+---
+
+## Implementacija avtomatskega GitHub Actions deploymenta (`feature/neoserv-deployment`)
+
+**Datum:** 21. 12. 2026
+
+### Prompt (povzetek)
+
+> Objavi razvojno vejo `feature/neoserv-deployment` na GitHub in preveri CI na Node.js 22. Implementiraj varen avtomatski deployment prek GitHub Actions za NEOSERV (`sh11.neoserv.si:5050`, `nikbrglez`, Node.js `22.24.0`, `/home/nikbrglez/pekarna-app`, `/home/nikbrglez/pekarna-data`, `https://pekarna.nikbrglez.si`), ki teče samo ob uspešnem CI na `main` ali prek `workflow_dispatch` z `main`, uporablja GitHub Secrets (`SSH_HOST`, `SSH_PORT`, `SSH_USER`, `SSH_PRIVATE_KEY`, `SSH_PASSPHRASE`, `SSH_KNOWN_HOSTS`) s strogim preverjanjem host key, ohrani cPanel `node_modules` symlink, `tmp`, lokalne nastavitve in SQLite bazo, naredi varnostno kopijo, preveri delovanje po objavi, ob napaki izvede samodejni rollback ter prepreči sočasne deploymente. Posodobi dokumentacijo in izvedi vse teste. Ne združuj v `main` brez potrditve in ne začenjaj druge faze.
+
+### Povzetek opravljenega dela
+
+- Objavljena veja `feature/neoserv-deployment` na GitHub in preverjen zagon CI na Node.js 22.
+- Razširjen `.github/workflows/ci.yml` z `workflow_dispatch`, pripravljanjem artefakta `pekarna-deploy-bundle` na `main` in ločenim jobom `deploy` (`needs: verify`, `concurrency: deploy-neoserv`, `StrictHostKeyChecking=yes`, podpora za `SSH_PASSPHRASE`).
+- Dodana skripta `scripts/deploy-neoserv.sh` za varno posodobitev na NEOSERV: varnostna kopija (zadnjih 5), zaščita `pekarna-data`, ohranitev `node_modules` symlinka in `tmp`, `source .../nodevenv/.../activate`, `npm install --omit=dev`, `touch tmp/restart.txt`, preverjanje `/` in `/api/health` (SQLite `connected`) ter samodejni rollback ob napaki.
+- Dodana `.gitattributes` za `LF` konce vrstic pri `*.sh`.
+- Posodobljeni `DEPLOYMENT.md` (z natančnimi navodili za GitHub Actions Secrets), `README.md`, `ARCHITECTURE.md` in `PROMPTS.md`.
