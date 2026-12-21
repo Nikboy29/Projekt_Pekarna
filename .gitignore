@@ -33,6 +33,8 @@ dist/
 frontend/dist/
 backend/dist/
 build/
+release/
+*.zip
 
 # Testna pokritost
 coverage/

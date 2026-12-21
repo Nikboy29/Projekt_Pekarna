@@ -8,9 +8,11 @@ dotenv.config({ path: path.resolve(__dirname, '../../.env') });
 export interface AppEnv {
   nodeEnv: string;
   port: number;
-  host: string;
+  host: string | undefined;
   databasePath: string;
   corsOrigins: string[];
+  serveStatic: boolean;
+  staticDir: string;
 }
 
 function parsePort(rawPort: string | undefined): number {
@@ -21,27 +23,45 @@ function parsePort(rawPort: string | undefined): number {
   return parsed;
 }
 
-function parseCorsOrigins(rawOrigins: string | undefined): string[] {
-  const defaultOrigins = ['http://localhost:5173', 'http://127.0.0.1:5173'];
-  if (!rawOrigins || rawOrigins.trim() === '') {
-    return defaultOrigins;
+function parseCorsOrigins(rawOrigins: string | undefined, nodeEnv: string): string[] {
+  if (rawOrigins && rawOrigins.trim() !== '') {
+    return rawOrigins
+      .split(',')
+      .map((origin) => origin.trim())
+      .filter((origin) => origin.length > 0);
   }
-  return rawOrigins
-    .split(',')
-    .map((origin) => origin.trim())
-    .filter((origin) => origin.length > 0);
+
+  // V produkciji aplikacija deluje na isti domeni (brez odvisnosti od localhost).
+  if (nodeEnv === 'production') {
+    return [];
+  }
+
+  return ['http://localhost:5173', 'http://127.0.0.1:5173'];
+}
+
+function resolveDatabasePath(rawDbPath: string | undefined): string {
+  const trimmed = rawDbPath?.trim() || './data/pekarna.db';
+  if (trimmed === ':memory:' || path.isAbsolute(trimmed)) {
+    return trimmed;
+  }
+  return path.resolve(__dirname, '../..', trimmed);
 }
 
 export function getEnv(): AppEnv {
-  const rawDbPath = process.env.DATABASE_PATH?.trim() || './data/pekarna.db';
-  const databasePath =
-    rawDbPath === ':memory:' ? rawDbPath : path.resolve(__dirname, '../..', rawDbPath);
+  const nodeEnv = process.env.NODE_ENV?.trim() || 'development';
+  const rawHost = process.env.HOST?.trim();
+  const host =
+    rawHost && rawHost.length > 0 ? rawHost : nodeEnv === 'production' ? undefined : '127.0.0.1';
+  const rawServeStatic = process.env.SERVE_STATIC?.trim().toLowerCase();
+  const serveStatic = rawServeStatic ? rawServeStatic === 'true' : nodeEnv === 'production';
 
   return {
-    nodeEnv: process.env.NODE_ENV?.trim() || 'development',
+    nodeEnv,
     port: parsePort(process.env.PORT),
-    host: process.env.HOST?.trim() || '127.0.0.1',
-    databasePath,
-    corsOrigins: parseCorsOrigins(process.env.CORS_ORIGIN),
+    host,
+    databasePath: resolveDatabasePath(process.env.DATABASE_PATH),
+    corsOrigins: parseCorsOrigins(process.env.CORS_ORIGIN, nodeEnv),
+    serveStatic,
+    staticDir: path.resolve(__dirname, '../../../frontend/dist'),
   };
 }

@@ -2,14 +2,24 @@
   "name": "pekarna-brglez",
   "version": "0.1.0",
   "private": true,
+  "main": "app.js",
   "description": "Spletna aplikacija Pekarna Brglez - prva faza (osnovna postavitev projekta)",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "dependencies": {
+    "cors": "^2.8.6",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0"
+  },
   "scripts": {
     "install:all": "npm install && npm --prefix backend install && npm --prefix frontend install",
     "dev": "concurrently -n backend,frontend -c blue,green \"npm --prefix backend run dev\" \"npm --prefix frontend run dev\"",
     "dev:backend": "npm --prefix backend run dev",
     "dev:frontend": "npm --prefix frontend run dev",
     "build": "npm --prefix backend run build && npm --prefix frontend run build",
-    "start": "npm --prefix backend run start",
+    "start": "node app.js",
+    "start:backend": "npm --prefix backend run start",
     "typecheck": "npm --prefix backend run typecheck && npm --prefix frontend run typecheck",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
