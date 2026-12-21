@@ -1,0 +1,8 @@
+{
+  "appId": "si.pekarnabrglez.app",
+  "appName": "Pekarna Brglez",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https"
+  }
+}
