@@ -39,3 +39,26 @@ V tej datoteki beležim glavne prompte in povzetke opravljenega dela po fazah ra
 - Konfigurirani ESLint, Prettier in GitHub Actions CI (`.github/workflows/ci.yml`).
 - Napisana slovenska dokumentacija: `README.md`, `ARCHITECTURE.md`, `PROMPTS.md`, `TESTING.md`, `.env.example`, `.gitignore`.
 - Rezultati preverjanj in testov so zabeleženi v `TESTING.md`.
+
+---
+
+## Priprava na objavo na NEOSERV gostovanju (`feature/neoserv-deployment`)
+
+**Datum:** 21. 12. 2026
+
+### Prompt (povzetek)
+
+> Pripravi aplikacijo za objavo na NEOSERV gostovanju (paket Zeleni, cPanel, Node.js `22.24.0`, Production, `/home/nikbrglez/pekarna-app`, `https://pekarna.nikbrglez.si`, startup file `app.js`). Preveri združljivost z Node.js `22.24.0` in `node:sqlite`, pripravi produkcijski build, zagonsko datoteko `app.js`, serviranje React aplikacije in API-ja na isti domeni brez odvisnosti od `localhost`, shranjevanje SQLite baze zunaj javnih map in mape aplikacije, kompatibilnost s cPanel virtualnim okoljem, ZIP paket brez `node_modules`/`.env`/baz/gesel, načrt za GitHub Actions SSH deployment ter `DEPLOYMENT.md`. Ne začenjaj druge faze in ne objavljaj na GitHub brez potrditve.
+
+### Povzetek opravljenega dela
+
+- Ustvarjena veja `feature/neoserv-deployment` iz posodobljene veje `main`.
+- Preverjena združljivost vseh paketov (`express`, `cors`, `dotenv`, `vite`, `eslint`, `jest`) in `node:sqlite` (`DatabaseSync`, brez zastavice od `22.13.0`) z Node.js `22.24.0`.
+- Dodana zagonska datoteka `app.js` za cPanel / Phusion Passenger (privzeto `NODE_ENV=production` in `DATABASE_PATH=/home/nikbrglez/pekarna-data/pekarna.db`).
+- Express strežnik nadgrajen za produkcijsko serviranje `frontend/dist/` z SPA fallbackom (`/{*splat}`), pri čemer `/api/*` poti ostajajo ločene in vračajo JSON odgovore (`200`/`503`/`404`).
+- V produkciji odstranjena odvisnost od `localhost` (privzeti `corsOrigins: []` in brez trdo nastavljenega `HOST`).
+- V korenski `package.json` dodane samo produkcijske `dependencies` (`cors`, `dotenv`, `express`) in `engines.node >= 22.13.0` za cPanel **Run NPM Install**.
+- GitHub Actions CI posodobljen na `node-version: 22` za neposredno preverjanje združljivosti z linijo Node.js 22.x.
+- Dodana testa za produkcijsko SPA serviranje in same-origin (`backend/tests/static.test.ts`).
+- Pripravljen čisti ZIP paket za ročno namestitev (`release/pekarna-brglez-neoserv.zip`, izključen prek `.gitignore`).
+- Ustvarjen `DEPLOYMENT.md` ter posodobljeni `README.md`, `ARCHITECTURE.md` in `PROMPTS.md`.

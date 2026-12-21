@@ -139,21 +139,23 @@ Vsi ukazi se izvajajo iz korenske mape projekta:
 
 ---
 
-## Produkcijski zagon backenda
+## Produkcijski zagon (ista domena, brez `localhost`)
 
-Po uspešnem buildu (`npm.cmd run build`) lahko prevedeni strežnik zaženete z:
+Po uspešnem buildu (`npm.cmd run build`) lahko celotno produkcijsko aplikacijo (Express API + zgrajen React frontend iz `frontend/dist/`) zaženete z:
 
 ```powershell
 npm.cmd run start
 ```
 
-Statična spletna aplikacija za namestitev (ali za Capacitor) se zgradi v mapo `frontend/dist/`.
+Aplikacija uporablja zagonsko datoteko [app.js](./app.js), pripravljeno za **NEOSERV cPanel (Setup Node.js App / Phusion Passenger)** na **Node.js `22.24.0`**.
+
+Podrobna navodila za namestitev, okoljske spremenljivke, SQLite pot zunaj aplikacije, ZIP paket in načrt za GitHub Actions deployment najdete v [DEPLOYMENT.md](./DEPLOYMENT.md).
 
 ---
 
 ## Priprava na Capacitor (Android APK)
 
-V mapi `frontend/` je že pripravljena datoteka `capacitor.config.json` (`webDir: "dist"`), Vite pa uporablja `base: './'`, da relativne poti delujejo tudi v Android WebView okolju. URL strežnika se nastavi z okoljsko spremenljivko `VITE_API_URL`.
+V mapi `frontend/` je že pripravljena datoteka `capacitor.config.json` (`webDir: "dist"`), Vite pa uporablja `base: './'`, da relativne poti delujejo tudi v Android WebView okolju. URL strežnika se nastavi z okoljsko spremenljivko `VITE_API_URL` (npr. `https://pekarna.nikbrglez.si`).
 
 V kasnejši fazi se bo dodalo `@capacitor/core`, `@capacitor/cli` in `@capacitor/android`.
 
@@ -161,6 +163,7 @@ V kasnejši fazi se bo dodalo `@capacitor/core`, `@capacitor/cli` in `@capacitor
 
 ## Nadaljnja dokumentacija
 
+- [DEPLOYMENT.md](./DEPLOYMENT.md) — namestitev in posodabljanje na NEOSERV (cPanel, Node.js `22.24.0`)
 - [ARCHITECTURE.md](./ARCHITECTURE.md) — arhitektura aplikacije in načrt za naslednje faze
 - [TESTING.md](./TESTING.md) — strategija testiranja in rezultati prve faze
 - [PROMPTS.md](./PROMPTS.md) — dnevnik glavnih promptov in povzetek sprememb
