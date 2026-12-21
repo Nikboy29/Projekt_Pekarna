@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  push:
+    branches: ['main', 'feature/**']
+  pull_request:
+    branches: ['main']
+
+jobs:
+  verify:
+    name: Preverjanje kode, testov in builda
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Prevzem repozitorija
+        uses: actions/checkout@v4
+
+      - name: Nastavitev Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: 'npm'
+          cache-dependency-path: |
+            package-lock.json
+            backend/package-lock.json
+            frontend/package-lock.json
+
+      - name: Namestitev odvisnosti (root)
+        run: npm ci
+
+      - name: Namestitev odvisnosti (backend)
+        run: npm --prefix backend ci
+
+      - name: Namestitev odvisnosti (frontend)
+        run: npm --prefix frontend ci
+
+      - name: Preverjanje TypeScript tipov
+        run: npm run typecheck
+
+      - name: ESLint preverjanje
+        run: npm run lint
+
+      - name: Prettier preverjanje oblikovanja
+        run: npm run format:check
+
+      - name: Jest testi
+        run: npm test
+
+      - name: Produkcijski build
+        run: npm run build

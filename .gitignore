@@ -1,0 +1,63 @@
+# Odvisnosti
+node_modules/
+frontend/node_modules/
+backend/node_modules/
+
+# Okoljske spremenljivke in občutljivi podatki
+.env
+.env.*
+!.env.example
+frontend/.env
+frontend/.env.*
+!frontend/.env.example
+backend/.env
+backend/.env.*
+!backend/.env.example
+*.pem
+*.key
+*.keystore
+*.jks
+
+# Lokalne SQLite podatkovne baze
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+*.sqlite-shm
+*.sqlite-wal
+backend/data/
+
+# Produkcijski buildi
+dist/
+frontend/dist/
+backend/dist/
+build/
+
+# Testna pokritost
+coverage/
+frontend/coverage/
+backend/coverage/
+
+# Dnevniki in začasne datoteke
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+*.tmp
+*.temp
+.cache/
+
+# Urejevalniki in OS
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Capacitor generirani artefakti (kasnejše faze)
+frontend/android/
+frontend/ios/

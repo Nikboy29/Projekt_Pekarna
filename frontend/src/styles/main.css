@@ -1,0 +1,143 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  background-color: var(--color-bg);
+  color: var(--color-text);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+.page {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 2.5rem 1.25rem;
+}
+
+.hero {
+  text-align: center;
+  margin-bottom: 2rem;
+}
+
+.hero__eyebrow {
+  margin: 0 0 0.5rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--color-accent);
+}
+
+.hero__title {
+  margin: 0 0 0.75rem;
+  font-size: clamp(2rem, 5vw, 2.75rem);
+  line-height: 1.15;
+}
+
+.hero__subtitle {
+  margin: 0 auto;
+  max-width: 560px;
+  color: var(--color-text-muted);
+}
+
+.status-section {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.status-card {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: 1.25rem;
+  box-shadow: var(--shadow-sm);
+}
+
+.status-card--connected {
+  border-color: var(--color-ok-border);
+}
+
+.status-card--error {
+  border-color: var(--color-error-border);
+}
+
+.status-card--loading {
+  border-color: var(--color-loading-border);
+}
+
+.status-card__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.status-card__title {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.status-card__description {
+  margin: 0;
+  font-size: 0.95rem;
+  color: var(--color-text-muted);
+}
+
+.status-badge {
+  display: inline-block;
+  padding: 0.25rem 0.65rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.status-badge--connected {
+  background-color: var(--color-ok-bg);
+  color: var(--color-ok-text);
+}
+
+.status-badge--error {
+  background-color: var(--color-error-bg);
+  color: var(--color-error-text);
+}
+
+.status-badge--loading {
+  background-color: var(--color-loading-bg);
+  color: var(--color-loading-text);
+}
+
+.actions {
+  display: flex;
+  justify-content: center;
+}
+
+.refresh-button {
+  appearance: none;
+  border: none;
+  border-radius: 8px;
+  padding: 0.7rem 1.3rem;
+  background-color: var(--color-accent);
+  color: #ffffff;
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.refresh-button:hover:not(:disabled) {
+  background-color: var(--color-accent-hover);
+}
+
+.refresh-button:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
